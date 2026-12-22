@@ -38,7 +38,7 @@ R. Used the tidyverse (dplyr, ggplot2) and ggalluvial packages.
 
 ## Folders
 - code: code used to run my analysis, with each file being described below. File progression is listed. My final kaggle notebook is a slightly edited version of 02_cleaned_analysis.ipynb, which is publicly available as an attachment on my project submission
-    - 01_initial_analysis.rmd: initial data exploration and analysis for my research question
+    - 01_initialAnalysis.rmd: initial data exploration and analysis for my research question
     - 02_cleaned_analysis.ipynb: cleaned version of analysis that improves upon methods in the previous file and removes unnecessary code. 
 
 ## How to Run
