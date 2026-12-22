@@ -1,0 +1,563 @@
+---
+title: "01_Exploration"
+author: "Noah Thomas"
+date: "2026-11-23"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+
+
+This is the first file I work with. As part of this project, I want to focus on results from the 40 yard dash in the NFL combine, as that is the event that has the most hype around it at the NFL combine. Firstly, we load the packages that we will need to conduct our analysis
+
+```{r}
+library(dplyr)
+library(tidyverse)
+library(ggplot2)
+library(ggalluvial)
+```
+
+Now, we will load in our data
+
+```{r}
+combineresults = read_csv("combine_results.csv")
+combinetracking = read_csv("combine_tracking.csv")
+gametracking2023 = read_csv("game_tracking_2023.csv")
+gametracking2024 = read_csv("game_tracking_2024.csv")
+gametracking2025 = read_csv("game_tracking_2025.csv")
+games = read_csv("games.csv")
+playercareersuccesses = read_csv("player_career_successes.csv")
+playerplay = read_csv("player_play.csv")
+players = read_csv("players.csv")
+```
+
+Now with our data loaded in, i want to try to make it easier to analyze and look at. Firstly, i merge the playercareersuccesses, players, and combineresults dataframes into one big data frame. As all 3 of these dataframes are not insanely large and they can easily be merged by nfl_id, we do so below
+
+```{r}
+totalplayerstats <- players %>%
+  inner_join(playercareersuccesses, by = "nfl_id") %>%
+  inner_join(combineresults, by = "nfl_id")
+```
+
+As we are interested in analyzing times for the 40 yard dash, we remove players that did not do the 40 yard dash and players that do not have a 10 yard split
+
+```{r}
+totalplayerstats = totalplayerstats[!is.na(totalplayerstats$forty), ]
+
+totalplayerstats = totalplayerstats[!is.na(totalplayerstats$ten_yd_split), ]
+```
+
+We also only look at 40 yard dash drills in the combine tracking data
+```{r}
+combinetracking = combinetracking[combinetracking$drill_type == "FORTY_YARD_DASH",]
+```
+
+We also add some variables to our tracking data that makes it easier to connect to our actual results. we add time elapsed (self-explanatory), and accumulated distance (self-explanatory)
+```{r}
+ 
+
+```
+
+Firstly, i want to analyze if 40 yard dash / 10 yard split has an actual affect on when the player is chosen in the draft. first we see the positions that were tracked in the combine
+```{r}
+table(totalplayerstats$combine_position)
+```
+
+Now, using our data, we see what the average 40 yard dash times / 10 yard split times were for each position. We then make a new variable abovebelow, representing if a possible is above or below average in their time for their respective position
+
+```{r}
+mean(totalplayerstats$forty[totalplayerstats$combine_position == "DB"])
+mean(totalplayerstats$forty[totalplayerstats$combine_position == "DL"])
+mean(totalplayerstats$forty[totalplayerstats$combine_position == "OL"])
+mean(totalplayerstats$forty[totalplayerstats$combine_position == "TE"])
+mean(totalplayerstats$forty[totalplayerstats$combine_position == "WR"])
+
+totalplayerstats$positionaverage40 = ifelse(totalplayerstats$combine_position == "DB", mean(totalplayerstats$forty[totalplayerstats$combine_position == "DB"]), ifelse(totalplayerstats$combine_position == "DL", mean(totalplayerstats$forty[totalplayerstats$combine_position == "DL"]), ifelse(totalplayerstats$combine_position == "OL", mean(totalplayerstats$forty[totalplayerstats$combine_position == "OL"]), ifelse(totalplayerstats$combine_position == "TE", mean(totalplayerstats$forty[totalplayerstats$combine_position == "TE"]), ifelse(totalplayerstats$combine_position == "WR", mean(totalplayerstats$forty[totalplayerstats$combine_position == "WR"]), NA)))))
+
+totalplayerstats$abovebelow = ifelse(totalplayerstats$forty < totalplayerstats$positionaverage40, "Above","Below")
+```
+With these groups, we will now test if those that were faster than average had a higher average overall draft pick. specifically, we will be doing a two sample t test, where we will test if the true mean draft pick of those above average is less than the true mean draft pick of those below average (those above average were picked sooner)
+
+```{r}
+t.test(draft_overall_pick ~ abovebelow, data = totalplayerstats, alternative = "less")
+```
+With a p-value less than 0.05, we reject H_0. We have significant evidence that those that perform better than average in the 40 yard dash are chosen sooner in the NFL draft than those that perform below average in the 40 yard dash
+
+Now, we repeat this process but for the 10 yard split times
+
+```{r}
+mean(totalplayerstats$ten_yd_split[totalplayerstats$combine_position == "DB"])
+mean(totalplayerstats$ten_yd_split[totalplayerstats$combine_position == "DL"])
+mean(totalplayerstats$ten_yd_split[totalplayerstats$combine_position == "OL"])
+mean(totalplayerstats$ten_yd_split[totalplayerstats$combine_position == "TE"])
+mean(totalplayerstats$ten_yd_split[totalplayerstats$combine_position == "WR"])
+
+totalplayerstats$positionaverage10 = ifelse(totalplayerstats$combine_position == "DB", mean(totalplayerstats$ten_yd_split[totalplayerstats$combine_position == "DB"]), ifelse(totalplayerstats$combine_position == "DL", mean(totalplayerstats$ten_yd_split[totalplayerstats$combine_position == "DL"]), ifelse(totalplayerstats$combine_position == "OL", mean(totalplayerstats$ten_yd_split[totalplayerstats$combine_position == "OL"]), ifelse(totalplayerstats$combine_position == "TE", mean(totalplayerstats$ten_yd_split[totalplayerstats$combine_position == "TE"]), ifelse(totalplayerstats$combine_position == "WR", mean(totalplayerstats$ten_yd_split[totalplayerstats$combine_position == "WR"]), NA)))))
+
+totalplayerstats$abovebelow10 = ifelse(totalplayerstats$ten_yd_split < totalplayerstats$positionaverage10, "Above","Below")
+```
+like said above, we will now do a similar t-test, trying to see if the true mean draft pick of those above average is less than the true mean draft pick of those below average (those above average were picked sooner)
+
+```{r}
+t.test(draft_overall_pick ~ abovebelow10, data = totalplayerstats, alternative = "less")
+```
+We make a similar conclusion to before and reject H_0.  We have significant evidence that those that perform better than average in their 10 yard split in the 40 yard dash are chosen sooner in the NFL draft than those that perform below average in their 10 yard split in the 40 yard dash
+
+Now we onto our second phase - I now evaluate if these players actually performed well in the NFL and were a useful addition to their team.
+
+We will do this through 2 ways: distribution of players who were in 1st or 2nd team ap and in the pro bowl and through looking at their effect on game winnability for their team
+
+First, we look at the distribution of players who were in 1st or 2nd team ap and in the pro bowl. we first create a binary variable indicating if the player was in one of these 3 bins
+```{r}
+totalplayerstats$teamhonors = ifelse(totalplayerstats$ap_all_pro_1st_team + totalplayerstats$ap_all_pro_2nd_team + totalplayerstats$pro_bowl_original_ballot >= 1, 1, 0)
+
+table(totalplayerstats$teamhonors)
+```
+there are very little players who have achieved these honors. we look at the distribution of each below
+```{r}
+table(totalplayerstats$ap_all_pro_1st_team)
+table(totalplayerstats$ap_all_pro_2nd_team)
+table(totalplayerstats$pro_bowl_original_ballot)
+```
+very small amount. we look at the individual players who have 1's for this below
+```{r}
+totalplayerstats[totalplayerstats$teamhonors == 1, c("display_name", "ap_all_pro_1st_team", "ap_all_pro_2nd_team", "pro_bowl_original_ballot","abovebelow", "abovebelow10")]
+```
+8/9 of the players had an above average 40 yard dash time, 6/9 players had an above average 10 yard split time, and 6/9 players were above average in both areas. this makes sense, but it is interesting to see more players were below average in 10 yard split time than 40 yard split time
+
+Unfortunately, as the size is so small, we cannot use this subset of players in formal analysis, and will instead be used as intuition going forward
+
+Instead, we are going to rank player longevity. we make a variable below giving a rough estimate of how many snaps a player had per game and making another variable dictating if one's average snaps is above or below the mean average snaps
+```{r}
+totalplayerstats$averagesnaps = ifelse(totalplayerstats$career_games_active > 0, (totalplayerstats$career_offensive_snaps + totalplayerstats$career_defensive_snaps + totalplayerstats$career_special_teams_snaps) / totalplayerstats$career_games_active, 0)
+
+totalplayerstats$abovebelowsnaps = ifelse(totalplayerstats$averagesnaps <= mean(totalplayerstats$averagesnaps, na.rm = TRUE), "Below", "Above")
+```
+
+```{r}
+mean(totalplayerstats$averagesnaps, na.rm = TRUE)
+```
+
+With this new above and below metric, we look at the distribution of this metric with our previous 40 yard dash metric
+
+```{r}
+alluvdata = totalplayerstats %>%
+  count(abovebelow, abovebelowsnaps)
+alluvdata
+```
+we make an alluvial plot for this info
+```{r}
+ggplot(alluvdata, aes(axis1 = abovebelow, axis2 = abovebelowsnaps, y = n)) +
+  geom_alluvium(aes(fill = abovebelow)) +
+  geom_stratum() +
+  geom_text(stat = "stratum", aes(label = after_stat(stratum))) +
+  scale_x_discrete(limits = c("abovebelow", "abovebelowsnaps")) +
+  theme_minimal()
+```
+alluvial plot looks to be mostly the same distributed for both. we now formally test this by doing logistic regression and seeing if the coefficient is significant
+
+```{r}
+totalplayerstats$snapsbin = ifelse(totalplayerstats$abovebelowsnaps == "Above", 1, 0)
+
+logmod = glm(snapsbin ~ relevel(as.factor(abovebelow), ref = "Below"),
+             data = totalplayerstats,
+             family = binomial)
+
+summary(logmod)
+```
+
+looking at this model, we have significant evidence that having an above average 40 yard dash time makes a player more likely to have an above average mean snaps per game
+
+Thus, while the alluvial plot suggests the distributions are similar, we see those that are above average in the 40 yard dash are more likely to play more snaps
+
+now, we look at player performance. we subset this to WRs and TEs for simplicity and since WR is the most populated position
+
+```{r}
+playerplayWRsTEs = playerplay[(playerplay$lined_up_position == "WR") | (playerplay$lined_up_position == "SLOT_WR") | (playerplay$lined_up_position == "TE"), ]
+```
+
+for cleaning purposes we drop rows with all NA
+```{r}
+playerplayWRsTEs = playerplayWRsTEs[rowSums(is.na(playerplayWRsTEs)) < ncol(playerplayWRsTEs), ]
+```
+
+Additionally, we want to evaluate plays for WRs / TEs such that they were the target of the play. This will help evaluate play making ability
+```{r}
+playerplayWRsTEs = playerplayWRsTEs[playerplayWRsTEs$target == TRUE, ]
+```
+
+Finally, we merge our subset of playerplay with games. This will enable us to differentiate which team is home and which team is away, which we will use in our analysis
+
+```{r}
+totalgamestats = playerplayWRsTEs %>%
+  inner_join(games, by = "game_id") 
+```
+
+Now we will begin setting up our assessment for performance. We first create variables determining if the player's team is home and away and assign the correct win probabilities to the player
+
+```{r}
+totalgamestats$homeaway = ifelse(totalgamestats$team_abbr == totalgamestats$home_team_abbr, "Home", "Away")
+
+totalgamestats$player_pre_snap_win_prob = ifelse(totalgamestats$homeaway == "Home", totalgamestats$pre_snap_home_team_win_probability, totalgamestats$pre_snap_visitor_team_win_probability)
+
+totalgamestats$player_win_prob_added = ifelse(totalgamestats$homeaway == "Home", totalgamestats$home_team_win_probability_added, totalgamestats$visitor_team_win_probility_added)
+```
+
+now, we must think of a way to evaluate player performance. I plan to use the following variables: yards_after_catch, yards_gained, fumble_lost, player_win_prob_added, expected_points_added, and pass_result. To make pass_result and fumble_lost suitable for analysis, we clean them here
+
+```{r}
+totalgamestats$completionbin = ifelse(totalgamestats$pass_result == "C", 1, 0)
+totalgamestats$fumble_lost[is.na(totalgamestats$fumble_lost)] = 0
+```
+
+Now, we use our pipeline to create a new dataframe called playerperformance. This will calculate player statistics across all of their plays, such as total receptions, and calculate other statistics, such as catch rate
+```{r}
+playerperformance = totalgamestats %>%
+  group_by(nfl_id) %>%
+  summarise(
+    targets = n(),
+    receptions = sum(completionbin, na.rm = TRUE),
+    receiving_yards = sum(
+      ifelse(completionbin == 1, yards_gained, 0),
+      na.rm = TRUE
+    ),
+
+    total_yac = sum(
+      ifelse(completionbin == 1, yards_after_catch, 0),
+      na.rm = TRUE
+    ),
+    total_wpa = sum(ifelse(completionbin == 1, player_win_prob_added, 0), na.rm = TRUE),
+
+    total_expected_points_added = sum(expected_points_added,
+      na.rm = TRUE
+    ),
+
+    fumbles_lost = sum(fumble_lost, na.rm = TRUE),
+
+    .groups = "drop"
+  ) %>%
+  mutate(
+    yards_per_reception = ifelse(receptions > 0,
+                                 receiving_yards / receptions, NA),
+
+    epa_per_target = ifelse(targets > 0,
+                            total_expected_points_added / targets, NA),
+
+    yac_per_reception = ifelse(receptions > 0,
+                               total_yac / receptions, NA),
+
+    catch_rate = ifelse(targets > 0,
+                        receptions / targets, NA),
+    wpa_per_target = total_wpa / targets,
+
+    ball_security = ifelse(receptions > 0,
+                           1 - (fumbles_lost / receptions), NA)
+  )
+playerperformance
+```
+
+Now, we aim to compare performance with combine results in the 40 yard dash. We now merge this data with some of our previous results of interest
+
+```{r}
+tempdf = totalplayerstats[, c("nfl_id", "display_name", "nfl_position", "forty", "abovebelow", "ten_yd_split", "abovebelow10")]
+
+WRfullstats = tempdf %>%
+  inner_join(playerperformance, by = "nfl_id") 
+```
+
+for cleaning purposes, we remove any players that are not a WR or TE. We see an example of a player in this data that is not a WR or TE is Luke Wypler, who is a C and got one target for some reason. we do not want to include players like him in our analysis since we want to conclude things for WRs and TEs
+```{r}
+table(WRfullstats$nfl_position)
+```
+
+
+```{r}
+WRfullstats = WRfullstats[(WRfullstats$nfl_position == "WR") | (WRfullstats$nfl_position == "TE"), ]
+```
+
+We also remove receivers that had less than 10 targets, since it would not be fair to measure them and those with 100 targets similarly
+```{r}
+WRfullstats = WRfullstats[WRfullstats$targets > 10, ]
+```
+
+we now create our overall performance metric. we do this by combining the zscores of our calculated statistics and then dividing them, creating an average. we do this below, with 3 renditions of the ranking. the first uses yards per reception, epa per target, yac per reception, catch rate, and ball security, the second takes away ball security, and the third adds total win probability added
+```{r}
+WRfullstats$overallperformance1 = (scale(WRfullstats$yards_per_reception) + scale(WRfullstats$epa_per_target) + scale(WRfullstats$yac_per_reception) + scale(WRfullstats$catch_rate) + scale(WRfullstats$ball_security)) / 5
+
+WRfullstats$overallperformance2 = (scale(WRfullstats$yards_per_reception) + scale(WRfullstats$epa_per_target) + scale(WRfullstats$yac_per_reception) + scale(WRfullstats$catch_rate)) / 4
+
+WRfullstats$overallperformance3 = (scale(WRfullstats$yards_per_reception) + scale(WRfullstats$epa_per_target) + scale(WRfullstats$yac_per_reception) + scale(WRfullstats$catch_rate) + scale(WRfullstats$ball_security) + scale(WRfullstats$wpa_per_target)) / 6
+```
+
+
+all 3 performance metrics have similar values, as they should. we will proceed with the first for now.
+
+We will now find if those who were above average in the 40 yd dash are associated with a higher performance rating
+```{r}
+t.test(overallperformance1 ~ abovebelow, data = WRfullstats, alternative = "greater")
+```
+as the pvalue is greater than 0.05, we fail to reject H_0 at the 0.05 level. while 0.07 is not much higher, this is interesting to see compared to previous tests.
+
+We compare this result with our 10 yd split group
+```{r}
+t.test(overallperformance1 ~ abovebelow10, data = WRfullstats, alternative = "greater")
+```
+as the p-value is definitely greater than 0.05, we fail to reject H_0. We do not have significant evidence that WRs/TEs that are above average in thier 10 yd split are associated with a greater performance score
+
+we test this with the third performance metric as well
+
+```{r}
+t.test(overallperformance3 ~ abovebelow, data = WRfullstats, alternative = "greater")
+```
+
+```{r}
+t.test(overallperformance3 ~ abovebelow10, data = WRfullstats, alternative = "greater")
+```
+
+results are still insignificant. as the 1st performance metric had lower pvalues and win percents can fluctuate due to measures other than the player, we will proceed in our analysis with the 1st performance metric
+
+so 40 yard dash / 10 yd split times aren't exactly predictive of player performance. But does the sensor tracking data see something we do not? we investigate this below
+
+In the combine tracking data, we observe speed (s) and acceleration (a) are tracked. We aim to find the maximum s and a observed in an attempt and then for each player choose their highest max speed / max acceleration for their 2 attempts
+
+
+```{r}
+maxstats = combinetracking %>%
+  group_by(attempt_group) %>%
+  mutate(maxspeed = max(s, na.rm = TRUE),
+         maxaccel = max(a, na.rm = TRUE))
+
+playerspeeds = maxstats %>%
+  group_by(nfl_id) %>%
+  summarise(totalmaxspeed = max(maxspeed, na.rm = TRUE),
+         totalmaxaccel = max(maxaccel, na.rm = TRUE))
+  
+```
+
+now that we have the data we need, we combine it back with the data in total player stats that we need
+
+```{r}
+playerstatsubset = totalplayerstats[, c("nfl_id", "display_name", "combine_position", "draft_overall_pick", "abovebelowsnaps", "abovebelow", "abovebelow10")]
+
+trackingdf <- playerspeeds %>%
+  inner_join(playerstatsubset, by = "nfl_id")
+```
+
+
+Now we find the average max speeds and accelerations across positions so we can make the variables abovebelowspeed and abovebelowaccel, which track if they are above or below average in max speed or acceleration
+```{r}
+trackingdf$positionaveragespeed = ifelse(trackingdf$combine_position == "DB", mean(trackingdf$totalmaxspeed[trackingdf$combine_position == "DB"]), ifelse(trackingdf$combine_position == "DL", mean(trackingdf$totalmaxspeed[trackingdf$combine_position == "DL"]), ifelse(trackingdf$combine_position == "OL", mean(trackingdf$totalmaxspeed[trackingdf$combine_position == "OL"]), ifelse(trackingdf$combine_position == "TE", mean(trackingdf$totalmaxspeed[trackingdf$combine_position == "TE"]), ifelse(trackingdf$combine_position == "WR", mean(trackingdf$totalmaxspeed[trackingdf$combine_position == "WR"]), NA)))))
+
+trackingdf$positionaverageaccel = ifelse(trackingdf$combine_position == "DB", mean(trackingdf$totalmaxaccel[trackingdf$combine_position == "DB"]), ifelse(trackingdf$combine_position == "DL", mean(trackingdf$totalmaxaccel[trackingdf$combine_position == "DL"]), ifelse(trackingdf$combine_position == "OL", mean(trackingdf$totalmaxaccel[trackingdf$combine_position == "OL"]), ifelse(trackingdf$combine_position == "TE", mean(trackingdf$totalmaxaccel[trackingdf$combine_position == "TE"]), ifelse(trackingdf$combine_position == "WR", mean(trackingdf$totalmaxaccel[trackingdf$combine_position == "WR"]), NA)))))
+
+trackingdf$abovebelowspeed = ifelse(trackingdf$totalmaxspeed > trackingdf$positionaveragespeed, "Above","Below")
+trackingdf$abovebelowaccel = ifelse(trackingdf$totalmaxaccel > trackingdf$positionaverageaccel, "Above","Below")
+```
+
+
+With this data, we will now conduct a t test, as we have before. We will do this with speed first. we are trying to see if those with above average maximum speed are associated with a better draft pick
+
+```{r}
+t.test(draft_overall_pick ~ abovebelowspeed, data = trackingdf, alternative = "less")
+```
+
+as our pvalue is less than 0.05, we reject H_0. we have significant evidence that those who are above average in maximum speed are associated with getitng a better draft pick
+
+We now do the same with acceleration
+
+```{r}
+t.test(draft_overall_pick ~ abovebelowaccel, data = trackingdf, alternative = "less")
+```
+we arrive at a similar conclusion: as our pvalue is less than 0.05, we reject H_0. we have significant evidence that those who are above average in maximum acceleration are associated with getting a better draft pick
+
+These results make sense, for high speed / acceleration is associated with a good time in the 40 yd dash
+
+We also take a look at longevity of players, using the abovebelowsnaps variable we created previously
+
+```{r}
+alluvdata2 = trackingdf %>%
+  count(abovebelowspeed, abovebelowsnaps)
+
+ggplot(alluvdata2, aes(axis1 = abovebelowspeed, axis2 = abovebelowsnaps, y = n)) +
+  geom_alluvium(aes(fill = abovebelowspeed)) +
+  geom_stratum() +
+  geom_text(stat = "stratum", aes(label = after_stat(stratum))) +
+  scale_x_discrete(limits = c("abovebelowspeed", "abovebelowsnaps")) +
+  theme_minimal()
+```
+
+now we do a formal logistic regression model
+
+```{r}
+trackingdf$snapsbin = ifelse(trackingdf$abovebelowsnaps == "Above", 1, 0)
+
+speedlogmod = glm(snapsbin ~ relevel(as.factor(abovebelowspeed), ref = "Below"),
+             data = trackingdf,
+             family = binomial)
+
+summary(speedlogmod)
+```
+looking at this model, we have significant evidence that having an above average max speed makes a player more likely to have an above average mean snaps per game
+
+We make a similar logistic regression model for acceleration
+```{r}
+accellogmod = glm(snapsbin ~ relevel(as.factor(abovebelowaccel), ref = "Below"),
+             data = trackingdf,
+             family = binomial)
+
+summary(accellogmod)
+```
+We make a similar conclusion: we have significant evidence that having an above average max acceleration makes a player more likely to have an above average mean snaps per game
+
+these results are interesting, for I believed a high max speed would get a player injured more often. now, we compare max speed and max acceleration with player performance. we use the same metric for player performance we have used prior. Also as we have done before, we will be looking at WRs and TEs only 
+
+```{r}
+trackingperformance = trackingdf %>%
+  inner_join(WRfullstats, by = "nfl_id") 
+```
+
+we look at the distribution of abovebelowspeed and abovebelowaccel below
+```{r}
+table(trackingperformance$abovebelowaccel)
+table(trackingperformance$abovebelowspeed)
+```
+they are roughly equal. Now with this we compare the performance metrics with a t test
+
+```{r}
+t.test(overallperformance1 ~ abovebelowspeed, data = trackingperformance, alternative = "greater")
+```
+we do have have significant evidence that having a maximum speed above average in the combine is associated with better performance. Something interesting we find is that the mean performance in the below group is actually higher, which is unexpected
+
+```{r}
+ggplot(trackingperformance[trackingperformance$abovebelowspeed == "Above", ], aes(x = overallperformance1)) + geom_histogram()
+```
+
+```{r}
+ggplot(trackingperformance[trackingperformance$abovebelowspeed == "Below", ], aes(x = overallperformance1)) + geom_histogram()
+```
+Observe that the distribution of above is skewed left whereas the distribution of below is moreso symmetric. thus it makes sense this test would lead us to FTR H_0
+
+We now attempt a similar test with acceleration
+
+```{r}
+t.test(overallperformance1 ~ abovebelowaccel, data = trackingperformance, alternative = "greater")
+```
+
+similarly, we FTR and the mean for the above average group is actually less than the below group
+
+we have only used combine speed / accel tracking data. now we incorporate the game tracking data and track their speed and acceleration and ultimately see if we can get a statistically significant result in regards to performance
+
+first, we combine all the game tracking data and subset it to when an event happens, for we want to know their stats mid play
+```{r}
+gametracking2023 = gametracking2023[!is.na(gametracking2023$event), ]
+gametracking2024 = gametracking2024[!is.na(gametracking2024$event), ]
+gametracking2025 = gametracking2025[!is.na(gametracking2025$event), ]
+
+tempdf2 = rbind(gametracking2023, gametracking2024)
+gametrackingallyears = rbind(tempdf2, gametracking2025)
+```
+
+with our combined data, we perform a similar algorithm to how we got our maximum speed / accels earlier
+```{r}
+gametrackingallyears = gametrackingallyears %>%
+  group_by(nfl_id) %>% 
+  summarise(maxgamespeed = max(s, na.rm = TRUE),
+            maxgameaccel = max(a, na.rm = TRUE))
+```
+
+we continue this algorithm and find which players are above and below average
+```{r}
+gametrackingallyears$abovebelowgamespeed = ifelse(gametrackingallyears$maxgamespeed > mean(gametrackingallyears$maxgamespeed, na.rm = TRUE), "Above", "Below")
+
+gametrackingallyears$abovebelowgameaccel = ifelse(gametrackingallyears$maxgameaccel > mean(gametrackingallyears$maxgameaccel, na.rm = TRUE), "Above", "Below")
+```
+
+We now have the statistics we need. we now combine this data with the prior trackingperformance data
+
+```{r}
+totaltrackingstats <- trackingperformance %>%
+  inner_join(gametrackingallyears, by = "nfl_id")
+```
+
+with this, we now perform the hypothesis tests we are interested in. first we test if these game tracking stats are associated with a good draft pick
+
+```{r}
+t.test(draft_overall_pick ~ abovebelowgamespeed, data = totaltrackingstats, alternative = "less")
+```
+we see we barely FTR H_0 at a alpha = 0.1 level. however, the values for above being less than below makes sense here. I think this insignificance is due to the gametrackingspeed groups being made after the draft happened, so it makes sense there is not a super clear association
+
+we do a similar test for acceleration
+```{r}
+t.test(draft_overall_pick ~ abovebelowgameaccel, data = totaltrackingstats, alternative = "less")
+```
+we achieve a similar result
+
+Now we do the test we really care about: if a players max speed is associated with performance
+
+```{r}
+t.test(overallperformance1 ~ abovebelowgamespeed, data = totaltrackingstats, alternative = "greater")
+```
+
+sadly it is not. we do not have significant evidence that a player with an above average maximum speed is associated with better performance
+
+we test acceleration below
+
+```{r}
+t.test(overallperformance1 ~ abovebelowgameaccel, data = totaltrackingstats, alternative = "greater")
+```
+another result with a high pvalue.
+
+Lastly, i want to compare models predicting performance using 40 yard dash times, 10 yd split times, maximum speed / accel achieved in combine, and maximum speed / accel achieved in a game. While our tests have shown that none of the above is especially statistically significant in predicting performance, we use linear models to see if we can find a different story and maybe find the best predictor for performance
+
+We will use the raw values and not the abovebelow variables for these models. We make our first below
+
+```{r}
+fortymod = lm(overallperformance1 ~ forty, data = totaltrackingstats)
+summary(fortymod)
+```
+
+not very predictive. very low R squared. not very great model
+
+```{r}
+tenmod = lm(overallperformance1 ~ ten_yd_split, data = totaltrackingstats)
+summary(tenmod)
+```
+
+
+not very predictive either. worse predictor than forty
+
+```{r}
+maxspeedmod = lm(overallperformance1 ~ totalmaxspeed, data = totaltrackingstats)
+summary(maxspeedmod)
+```
+basically just as good as forty but still not very predictive. We keep modeling
+
+```{r}
+maxaccelmod = lm(overallperformance1 ~ totalmaxaccel, data = totaltrackingstats)
+summary(maxaccelmod)
+```
+pretty bad model. we refrain from interpreting this model and proceed to the game data
+
+```{r}
+maxgamespeedmod = lm(overallperformance1 ~ maxgamespeed, data = totaltrackingstats)
+summary(maxgamespeedmod)
+```
+we make a final model below
+
+```{r}
+maxgameaccelmod = lm(overallperformance1 ~ maxgameaccel, data = totaltrackingstats)
+summary(maxgameaccelmod)
+```
+this is actually the best model. it is interesting to see it was acceleration of all things that would be the most significant.
+Finally, we make a multiple regression model of all the variables (except 10 yd split, since that and 40 yd time are directly correlated)
+
+```{r}
+combinedmod = lm(overallperformance1 ~ forty + totalmaxspeed + totalmaxaccel + maxgamespeed + maxgameaccel, data = totaltrackingstats)
+summary(combinedmod)
+```
+not a great model with everything considered. but trends in pvalues still hold in this model.
+
+In conclusion, we have found that at the alpha = 0.1 level, we have significant evidence that those that perform better than average in the 40 yd dash are associated with a better performance. We see that even with looking at tracking data, using real speed / acceleration measures from the combine and real games do not yield a significant result at any level in regards to being above / below average in those tracking statistics. We made linear models to try to assess which of the raw stats were better, and we found that maxgameaccel was the only raw stat that was statistically significant and had the highest R^2 value of the linear models. this R^2 value was 0.04, so it was by no means a good model, and it was just better than the other models. Thus, I conclude that the forty yard dash itself is a decent predictor if we measure if one is above or below average in it, and being above average in it is decently associated with better performance
